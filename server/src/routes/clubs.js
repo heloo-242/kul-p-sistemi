@@ -2113,16 +2113,21 @@ router.put(
     }
   }
 );
+// ============================================================
+// ETKİNLİK GÜNCELLEME
+// ============================================================
+
 router.put(
   "/:clubId/events/:id",
   requireAuth,
   requireClubPresident,
   async (req, res, next) => {
     try {
-      if (
-        req.auth.clubId !==
-        req.params.clubId
-      ) {
+      const clubId = String(req.params.clubId);
+      const eventId = String(req.params.id);
+
+      // Başkan sadece kendi kulübündeki etkinliği güncelleyebilir.
+      if (String(req.auth.clubId) !== clubId) {
         return res.status(403).json({
           message:
             "Bu kulübe erişim yetkiniz bulunmamaktadır.",
@@ -2139,41 +2144,67 @@ router.put(
         status,
       } = req.body || {};
 
-      if (
-        !title ||
-        !String(title).trim()
-      ) {
+      const finalTitle =
+        title !== undefined &&
+        title !== null &&
+        String(title).trim()
+          ? String(title).trim()
+          : "";
+
+      if (!finalTitle) {
         return res.status(400).json({
           message:
             "Etkinlik adı boş bırakılamaz.",
         });
       }
 
-      if (
-        !startsAt ||
-        !String(startsAt).trim()
-      ) {
+      const finalStartsAt =
+        startsAt !== undefined &&
+        startsAt !== null &&
+        String(startsAt).trim()
+          ? String(startsAt).trim()
+          : "";
+
+      if (!finalStartsAt) {
         return res.status(400).json({
           message:
             "Başlangıç zamanı boş bırakılamaz.",
         });
       }
 
-      let numericCapacity = null;
+      const finalDescription =
+        description !== undefined &&
+        description !== null &&
+        String(description).trim()
+          ? String(description).trim()
+          : null;
+
+      const finalEndsAt =
+        endsAt !== undefined &&
+        endsAt !== null &&
+        String(endsAt).trim()
+          ? String(endsAt).trim()
+          : null;
+
+      const finalLocation =
+        location !== undefined &&
+        location !== null &&
+        String(location).trim()
+          ? String(location).trim()
+          : null;
+
+      let finalCapacity = null;
 
       if (
         capacity !== null &&
         capacity !== undefined &&
         capacity !== ""
       ) {
-        numericCapacity =
-          Number(capacity);
+        finalCapacity = Number(capacity);
 
         if (
-          !Number.isFinite(
-            numericCapacity
-          ) ||
-          numericCapacity < 0
+          !Number.isFinite(finalCapacity) ||
+          finalCapacity < 0
         ) {
           return res.status(400).json({
             message:
@@ -2182,72 +2213,102 @@ router.put(
         }
       }
 
-      const { rows } =
-        await pool.query(
-          `
-          UPDATE club_events
-          SET
-            title = $3,
-            description = $4,
-            starts_at = $5,
-            ends_at = $6,
-            location = $7,
-            capacity = $8,
-            status = $9,
-            updated_at = NOW()
+      const finalStatus =
+        status &&
+        ["draft", "published"].includes(
+          String(status)
+        )
+          ? String(status)
+          : "published";
 
-          WHERE id = $1
-            AND club_id = $2
+      // Etkinliğin gerçekten bu kulübe ait olduğunu kontrol et.
+      const existingEvent = await pool.query(
+        `
+        SELECT id
+        FROM club_events
+        WHERE id = $1
+          AND club_id = $2
+        LIMIT 1
+        `,
+        [eventId, clubId]
+      );
 
-          RETURNING
-            id,
-            title,
-            description,
-            starts_at,
-            ends_at,
-            location,
-            capacity,
-            status,
-            qr_checkin_enabled,
-            created_at,
-            updated_at
-          `,
-          [
-            req.params.id,
-            req.params.clubId,
-            String(title).trim(),
-            description
-              ? String(description).trim()
-              : null,
-            startsAt,
-            endsAt || null,
-            location
-              ? String(location).trim()
-              : null,
-            numericCapacity,
-            status || "published",
-          ]
-        );
+      if (!existingEvent.rows[0]) {
+        return res.status(404).json({
+          message:
+            "Güncellenecek etkinlik bulunamadı.",
+        });
+      }
+
+      const { rows } = await pool.query(
+        `
+        UPDATE club_events
+        SET
+          title = $3,
+          description = $4,
+          starts_at = $5,
+          ends_at = $6,
+          location = $7,
+          capacity = $8,
+          status = $9,
+          updated_at = NOW()
+        WHERE id = $1
+          AND club_id = $2
+        RETURNING
+          id,
+          club_id,
+          title,
+          description,
+          starts_at,
+          ends_at,
+          location,
+          capacity,
+          status,
+          qr_checkin_enabled,
+          created_at,
+          updated_at
+        `,
+        [
+          eventId,
+          clubId,
+          finalTitle,
+          finalDescription,
+          finalStartsAt,
+          finalEndsAt,
+          finalLocation,
+          finalCapacity,
+          finalStatus,
+        ]
+      );
 
       if (!rows[0]) {
         return res.status(404).json({
           message:
-            "Etkinlik bulunamadı.",
+            "Etkinlik güncellenemedi.",
         });
       }
 
-      return res.json({
+      console.log(
+        "✅ ETKİNLİK GÜNCELLENDİ:",
+        rows[0].id
+      );
+
+      return res.status(200).json({
+        success: true,
         event: rows[0],
       });
     } catch (error) {
       console.error(
-        "ETKİNLİK GÜNCELLEME ROUTE HATASI:",
+        "❌ ETKİNLİK GÜNCELLEME HATASI:",
         error
       );
 
-      next(error);
+      return res.status(500).json({
+        message:
+          error?.message ||
+          "Etkinlik güncellenemedi.",
+      });
     }
   }
-);  
- 
+);
 module.exports = router;

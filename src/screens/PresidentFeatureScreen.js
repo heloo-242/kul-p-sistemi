@@ -1,9 +1,14 @@
-
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useState } from "react";
+
+import {
+  useEffect,
+  useState,
+} from "react";
+
 import {
   Alert,
   Image,
+  Modal,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -1311,7 +1316,6 @@ const updateAnnouncement = async () => {
 /* =====================================================
    ETKİNLİK YÖNETİMİ
 ===================================================== */
-
 function EventManagement({
   access,
   navigation,
@@ -1514,48 +1518,97 @@ useEffect(() => {
   // TARİH DÖNÜŞTÜRME
   // =====================================================
 
-  const convertTurkishDateToISO =
-    (value) => {
-      const trimmed =
-        value.trim();
+  const convertTurkishDateToISO = (value) => {
+  if (!value) {
+    return null;
+  }
 
-      const dateOnlyMatch =
-        trimmed.match(
-          /^(\d{2})\.(\d{2})\.(\d{4})$/
-        );
+  const trimmed = String(value).trim();
 
-      if (dateOnlyMatch) {
-        const [
-          ,
-          day,
-          month,
-          year,
-        ] = dateOnlyMatch;
+  if (!trimmed) {
+    return null;
+  }
 
-        return `${year}-${month}-${day}T18:00:00`;
-      }
+  // Zaten ISO formatındaysa olduğu gibi bırak.
+  if (trimmed.includes("T")) {
+    return trimmed;
+  }
 
-      const dateTimeMatch =
-        trimmed.match(
-          /^(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})$/
-        );
+  // YYYY-MM-DD HH:mm
+  // Örnek: 2026-08-20 15:00
+  const standardDateTimeMatch = trimmed.match(
+    /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})$/
+  );
 
-      if (dateTimeMatch) {
-        const [
-          ,
-          day,
-          month,
-          year,
-          hour,
-          minute,
-        ] = dateTimeMatch;
+  if (standardDateTimeMatch) {
+    const [
+      ,
+      year,
+      month,
+      day,
+      hour,
+      minute,
+    ] = standardDateTimeMatch;
 
-        return `${year}-${month}-${day}T${hour}:${minute}:00`;
-      }
+    return `${year}-${month}-${day}T${hour}:${minute}:00`;
+  }
 
-      return trimmed;
-    };
+  // YYYY-MM-DD
+  // Örnek: 2026-08-20
+  const standardDateMatch = trimmed.match(
+    /^(\d{4})-(\d{2})-(\d{2})$/
+  );
 
+  if (standardDateMatch) {
+    const [
+      ,
+      year,
+      month,
+      day,
+    ] = standardDateMatch;
+
+    return `${year}-${month}-${day}T00:00:00`;
+  }
+
+  // DD.MM.YYYY HH:mm
+  // Örnek: 20.08.2026 15:00
+  const turkishDateTimeMatch = trimmed.match(
+    /^(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})$/
+  );
+
+  if (turkishDateTimeMatch) {
+    const [
+      ,
+      day,
+      month,
+      year,
+      hour,
+      minute,
+    ] = turkishDateTimeMatch;
+
+    return `${year}-${month}-${day}T${hour}:${minute}:00`;
+  }
+
+  // DD.MM.YYYY
+  // Örnek: 20.08.2026
+  const turkishDateMatch = trimmed.match(
+    /^(\d{2})\.(\d{2})\.(\d{4})$/
+  );
+
+  if (turkishDateMatch) {
+    const [
+      ,
+      day,
+      month,
+      year,
+    ] = turkishDateMatch;
+
+    return `${year}-${month}-${day}T00:00:00`;
+  }
+
+  // Tanınmayan formatı olduğu gibi döndür.
+  return trimmed;
+};
   // =====================================================
   // ETKİNLİK YAYINLA
   // =====================================================
@@ -1688,7 +1741,6 @@ useEffect(() => {
 // =====================================================
 // ETKİNLİK DÜZENLE
 // =====================================================
-
 const startEditing = (event) => {
   console.log(
     "DÜZENLENECEK ETKİNLİK:",
@@ -1731,6 +1783,7 @@ const startEditing = (event) => {
       ? String(event.capacity)
       : ""
   );
+
 };
 // =====================================================
 // ETKİNLİK DÜZENLEMEYİ İPTAL ET
@@ -1792,9 +1845,7 @@ const updateEvent = async () => {
     );
 
     if (
-      !Number.isFinite(
-        numericCapacity
-      ) ||
+      !Number.isFinite(numericCapacity) ||
       numericCapacity < 0
     ) {
       Alert.alert(
@@ -1805,6 +1856,26 @@ const updateEvent = async () => {
     }
   }
 
+  const convertedStartsAt =
+    convertTurkishDateToISO(
+      trimmedStartsAt
+    );
+
+  const convertedEndsAt =
+    trimmedEndsAt
+      ? convertTurkishDateToISO(
+          trimmedEndsAt
+        )
+      : null;
+
+  if (!convertedStartsAt) {
+    Alert.alert(
+      "Geçersiz tarih",
+      "Başlangıç tarihi geçerli bir formatta değil."
+    );
+    return;
+  }
+
   const eventData = {
     title: trimmedTitle,
 
@@ -1812,16 +1883,10 @@ const updateEvent = async () => {
       trimmedDescription || null,
 
     startsAt:
-      convertTurkishDateToISO(
-        trimmedStartsAt
-      ),
+      convertedStartsAt,
 
     endsAt:
-      trimmedEndsAt
-        ? convertTurkishDateToISO(
-            trimmedEndsAt
-          )
-        : null,
+      convertedEndsAt,
 
     location:
       trimmedLocation || null,
@@ -1837,17 +1902,17 @@ const updateEvent = async () => {
   );
 
   console.log(
-    "ETKİNLİK GÜNCELLEME"
+    "ETKİNLİK GÜNCELLEME BAŞLADI"
   );
 
   console.log(
     "CLUB ID:",
-    access.club.id
+    String(access.club.id)
   );
 
   console.log(
     "EVENT ID:",
-    editingId
+    String(editingId)
   );
 
   console.log(
@@ -1864,7 +1929,11 @@ const updateEvent = async () => {
 
     const response =
       await apiRequest(
-        `/clubs/${access.club.id}/events/${editingId}`,
+        `/clubs/${String(
+          access.club.id
+        )}/events/${String(
+          editingId
+        )}`,
         {
           method: "PUT",
 
@@ -2164,14 +2233,14 @@ const updateEvent = async () => {
         style={styles.safeArea}
       >
         <ScrollView
-          contentContainerStyle={
-            styles.scroll
-          }
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={
-            false
-          }
-        >
+  contentContainerStyle={
+    styles.scroll
+  }
+  keyboardShouldPersistTaps="handled"
+  showsVerticalScrollIndicator={
+    false
+  }
+>
           <View
             style={styles.content}
           >
@@ -2367,45 +2436,16 @@ const updateEvent = async () => {
                   styles.formInput
                 }
               />
-
-              <GradientButton
-                title={
-                  editingId
-                    ? updating
-                      ? "Güncelleniyor..."
-                      : "Etkinliği Güncelle"
-                    : publishing
-                    ? "Yayınlanıyor..."
-                    : "Etkinliği Yayınla"
-                }
-                onPress={
-                  editingId
-                    ? updateEvent
-                    : publishEvent
-                }
-                disabled={
-                  publishing ||
-                  updating
-                }
-                style={
-                  styles.publishButton
-                }
-              />
-
-              {editingId && (
-                <GradientButton
-                  title="Güncellemeden Vazgeç"
-                  onPress={
-                    cancelEditing
-                  }
-                  disabled={
-                    updating
-                  }
-                  style={
-                    styles.backButton
-                  }
-                />
-              )}
+<GradientButton
+  title={
+    publishing
+      ? "Yayınlanıyor..."
+      : "Etkinliği Yayınla"
+  }
+  onPress={publishEvent}
+  disabled={publishing}
+  style={styles.publishButton}
+/>
             </AuthCard>
 
             {/* =================================================
@@ -2889,6 +2929,135 @@ const updateEvent = async () => {
             />
           </View>
         </ScrollView>
+
+        {/* =================================================
+            ETKİNLİK GÜNCELLEME KARTI
+        ================================================= */}
+        <Modal
+          visible={!!editingId}
+          transparent
+          animationType="fade"
+          onRequestClose={cancelEditing}
+        >
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: "rgba(0,0,0,0.72)",
+              justifyContent: "center",
+              paddingHorizontal: 20,
+            }}
+          >
+            <View
+              style={{
+                width: "100%",
+                maxWidth: 620,
+                maxHeight: "90%",
+                alignSelf: "center",
+                backgroundColor: "#151A3A",
+                borderRadius: 24,
+                padding: 22,
+                borderWidth: 1,
+                borderColor: "rgba(255,255,255,0.14)",
+              }}
+            >
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+              >
+                <Text style={{ color: "#FFFFFF", fontSize: 23, fontWeight: "800", marginBottom: 6 }}>
+                  Etkinliği Güncelle
+                </Text>
+
+                <Text style={{ color: "#AEB6D9", fontSize: 14, marginBottom: 20 }}>
+                  Seçtiğiniz etkinliğin bilgilerini düzenleyin.
+                </Text>
+
+                <Text style={styles.inputLabel}>Etkinlik Adı</Text>
+                <TextInput
+                  value={title}
+                  onChangeText={setTitle}
+                  placeholder="Etkinlik adı"
+                  placeholderTextColor={colors.inputPlaceholder}
+                  style={styles.formInput}
+                />
+
+                <Text style={styles.inputLabel}>Açıklama</Text>
+                <TextInput
+                  value={description}
+                  onChangeText={setDescription}
+                  placeholder="Etkinlik açıklaması"
+                  placeholderTextColor={colors.inputPlaceholder}
+                  multiline
+                  textAlignVertical="top"
+                  style={styles.descriptionInput}
+                />
+
+                <Text style={styles.inputLabel}>Başlangıç</Text>
+                <TextInput
+                  value={startsAt}
+                  onChangeText={setStartsAt}
+                  placeholder="2026-08-20 18:00"
+                  placeholderTextColor={colors.inputPlaceholder}
+                  style={styles.formInput}
+                />
+
+                <Text style={styles.inputHint}>Örnek: 2026-08-20 18:00</Text>
+
+                <Text style={styles.inputLabel}>Bitiş</Text>
+                <TextInput
+                  value={endsAt}
+                  onChangeText={setEndsAt}
+                  placeholder="2026-08-20 20:00"
+                  placeholderTextColor={colors.inputPlaceholder}
+                  style={styles.formInput}
+                />
+
+                <Text style={styles.inputHint}>İsteğe bağlı.</Text>
+
+                <Text style={styles.inputLabel}>Konum</Text>
+                <TextInput
+                  value={location}
+                  onChangeText={setLocation}
+                  placeholder="Etkinlik konumu"
+                  placeholderTextColor={colors.inputPlaceholder}
+                  style={styles.formInput}
+                />
+
+                <Text style={styles.inputLabel}>Kapasite</Text>
+                <TextInput
+                  value={capacity}
+                  onChangeText={setCapacity}
+                  placeholder="Örn. 100"
+                  placeholderTextColor={colors.inputPlaceholder}
+                  keyboardType="numeric"
+                  style={styles.formInput}
+                />
+
+                <View style={{ marginTop: 18 }}>
+                  <GradientButton
+                    title={updating ? "Güncelleniyor..." : "Değişiklikleri Kaydet"}
+                    onPress={() => {
+                      console.log("🔵 GÜNCELLEME KARTI BUTONUNA BASILDI");
+                      updateEvent();
+                    }}
+                    disabled={updating}
+                    style={styles.publishButton}
+                  />
+                </View>
+
+                <View style={{ marginTop: 10 }}>
+                  <GradientButton
+                    title="Vazgeç"
+                    onPress={cancelEditing}
+                    disabled={updating}
+                    style={styles.backButton}
+                  />
+                </View>
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+
 <PresidentQuickAccess
   navigation={navigation}
   access={access}
