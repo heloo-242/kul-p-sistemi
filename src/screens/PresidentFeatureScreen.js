@@ -4,6 +4,7 @@ import {
   useEffect,
   useState,
 } from "react";
+import { useToast } from "../hooks/use-toast";
 
 import {
   Alert,
@@ -518,6 +519,7 @@ function AnnouncementManagement({
   access,
   navigation,
 }) {
+  const { toast } = useToast();
   const [body, setBody] = useState("");
   const normalizeId = (value) =>
     value === null || value === undefined
@@ -556,11 +558,13 @@ function AnnouncementManagement({
         response?.announcements || []
       );
     } catch (error) {
-      Alert.alert(
-        "Duyurular alınamadı",
-        error.message ||
-          "Duyurular yüklenirken bir hata oluştu."
-      );
+     toast({
+    title: "Duyurular yüklenemedi",
+    description:
+      error?.message ||
+      "Duyurular alınırken bir hata oluştu.",
+    variant: "destructive",
+  });
     } finally {
       setLoading(false);
     }
@@ -578,10 +582,13 @@ function AnnouncementManagement({
     const trimmedBody = body.trim();
 
     if (!trimmedBody) {
-      Alert.alert(
-        "Duyuru boş",
-        "Lütfen yayınlamadan önce duyuru metnini yazın."
-      );
+    toast({
+  title: "duyuru bölümü boş.",
+  description:
+    error.message ||
+    "Duyuru yayınlanamadı.",
+  variant: "destructive",
+});
       return;
     }
 
@@ -606,16 +613,19 @@ function AnnouncementManagement({
 setNewAnnouncementVisible(false);
       await loadAnnouncements();
 
-      Alert.alert(
-        "Duyuru yayınlandı",
-        `${access.club.name} kulübünün duyurusu başarıyla yayınlandı.`
-      );
+    toast({
+  title: "Duyuru yayınlandı 🎉",
+  description:
+    `${access.club.name} kulübünün duyurusu başarıyla yayınlandı.`,
+});
     } catch (error) {
-      Alert.alert(
-        "Yayınlama başarısız",
-        error.message ||
-          "Duyuru yayınlanamadı."
-      );
+    toast({
+  title: "Yayınlama Başarılı",
+  description:
+    error.message ||
+    "Duyuru yayınlandı",
+  variant: "destructive",
+});
     } finally {
       setPublishing(false);
     }
@@ -627,10 +637,13 @@ setNewAnnouncementVisible(false);
 
   const startEditing = (announcement) => {
   if (!announcement?.id) {
-    Alert.alert(
-      "Hata",
-      "Duyuru kimliği bulunamadı."
-    );
+    toast({
+  title: "DUYURU BULUNAMADI",
+  description:
+    error.message ||
+    "HATA",
+  variant: "destructive",
+});
     return;
   }
 
@@ -655,18 +668,24 @@ const updateAnnouncement = async () => {
       : "";
 
   if (!announcementId) {
-    Alert.alert(
-      "Hata",
-      "Güncellenecek duyuru seçilmedi."
-    );
+   toast({
+  title: "LÜTFEN BİR DUYURU SEÇIN",
+  description:
+    error.message ||
+    "Duyuru yayınlanamadı.",
+  variant: "destructive",
+});
     return;
   }
 
   if (!trimmedBody) {
-    Alert.alert(
-      "Duyuru boş",
-      "Duyuru metni boş bırakılamaz."
-    );
+    toast({
+  title: "DUYURU BOS",
+  description:
+    error.message ||
+    "Lütfen bir duyuru seçin",
+  variant: "destructive",
+});
     return;
   }
 
@@ -742,22 +761,21 @@ const updateAnnouncement = async () => {
 
     setEditingId(null);
     setEditingBody("");
-
-    Alert.alert(
-      "Duyuru güncellendi",
-      "Duyuru başarıyla güncellendi."
-    );
+toast({
+  title: "Duyuru güncellendi ✨",
+  description:
+    "Duyuru başarıyla güncellendi.",
+});
   } catch (error) {
     console.error(
       "DUYURU GÜNCELLEME HATASI:",
       error
     );
-
-    Alert.alert(
-      "Güncelleme başarısız",
-      error?.message ||
-        "Duyuru güncellenemedi."
-    );
+toast({
+  title: "Duyuru güncellendi ✨",
+  description:
+    "Duyuru başarıyla güncellendi.",
+});
   } finally {
     setUpdating(false);
   }
@@ -766,73 +784,101 @@ const updateAnnouncement = async () => {
   // DUYURU SİLME
   // --------------------------------------------------
 
-  const deleteAnnouncement = (
-    announcement
-  ) => {
-    setDeleteTarget(announcement);
+  const deleteAnnouncement = (announcement) => {
+    if (!announcement?.id) {
+    toast({
+  title: "silinecek duyuru bulunamadı",
+  description:
+    error.message ||
+    "Duyuru silinmedi",
+  variant: "destructive",
+});
+      return;
+    }
+
+    const normalizedAnnouncement = {
+      ...announcement,
+      id: String(announcement.id),
+    };
+
+    console.log(
+      "🗑️ SİLİNECEK DUYURU:",
+      normalizedAnnouncement
+    );
+
+    setDeleteTarget(normalizedAnnouncement);
   };
 
-  const confirmDeleteAnnouncement =
-    async () => {
-      if (!deleteTarget || deleting)
-        return;
+  const confirmDeleteAnnouncement = async () => {
+    if (!deleteTarget?.id || deleting) {
+      return;
+    }
 
-      try {
-        setDeleting(true);
+    const announcementId = String(deleteTarget.id);
+    const clubId = String(access.club.id);
 
-        console.log(
-          "SİLME ONAYLANDI:",
-          deleteTarget.id
-        );
+    try {
+      setDeleting(true);
 
-        await apiRequest(
-          `/clubs/${access.club.id}/announcements/${deleteTarget.id}`,
-          {
-            method: "DELETE",
-          }
-        );
+      console.log("=================================");
+      console.log("DUYURU SİLME BAŞLADI");
+      console.log("CLUB ID:", clubId);
+      console.log("ANNOUNCEMENT ID:", announcementId);
+      console.log("=================================");
 
-        console.log(
-          "SİLME BAŞARILI"
-        );
-
-        setAnnouncements((current) =>
-          current.filter(
-            (item) =>
-              item.id !==
-              deleteTarget.id
-          )
-        );
-
-        if (
-          editingId ===
-          deleteTarget.id
-        ) {
-          setEditingId(null);
-          setEditingBody("");
+      const response = await apiRequest(
+        `/clubs/${clubId}/announcements/${announcementId}`,
+        {
+          method: "DELETE",
         }
+      );
 
-        setDeleteTarget(null);
+      console.log(
+        "DUYURU SİLME RESPONSE:",
+        response
+      );
 
-        Alert.alert(
-          "Duyuru silindi",
-          "Duyuru başarıyla silindi."
-        );
-      } catch (error) {
-        console.error(
-          "SİLME HATASI:",
-          error
-        );
+      setAnnouncements((current) =>
+        current.filter(
+          (item) =>
+            String(item.id) !== announcementId
+        )
+      );
 
-        Alert.alert(
-          "Silme başarısız",
-          error.message ||
-            "Duyuru silinemedi."
-        );
-      } finally {
-        setDeleting(false);
+      if (
+        String(editingId || "") ===
+        announcementId
+      ) {
+        setEditingId(null);
+        setEditingBody("");
       }
-    };
+
+      setDeleteTarget(null);
+
+      toast({
+  title: "Duyuru silindi",
+  description:
+    error.message ||
+    "Duyuru silindi",
+  variant: "destructive",
+});
+    } catch (error) {
+      console.error(
+        "DUYURU SİLME HATASI:",
+        error
+      );
+
+      toast({
+  title: "Duyuru silindi",
+  description:
+    error.message ||
+    "Duyuru silindi",
+  variant: "destructive",
+});
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <AuthBackground>
@@ -1286,23 +1332,44 @@ const updateAnnouncement = async () => {
                   />
                 </View>
 
-                <View
-                  style={
-                    styles.deleteButton
-                  }
+                <Pressable
+                  onPress={() => {
+                    console.log(
+                      "🔴 DUYURU SİL BUTONUNA BASILDI"
+                    );
+                    confirmDeleteAnnouncement();
+                  }}
+                  disabled={deleting}
+                  style={[
+                    styles.deleteButton,
+                    {
+                      opacity: deleting ? 0.6 : 1,
+                    },
+                  ]}
                 >
-                  <GradientButton
-                    title={
-                      deleting
+                  <View
+                    style={{
+                      minHeight: 48,
+                      borderRadius: 12,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: "#E53935",
+                      paddingHorizontal: 18,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: "#FFFFFF",
+                        fontSize: 15,
+                        fontWeight: "700",
+                      }}
+                    >
+                      {deleting
                         ? "Siliniyor..."
-                        : "Sil"
-                    }
-                    onPress={
-                      confirmDeleteAnnouncement
-                    }
-                    disabled={deleting}
-                  />
-                </View>
+                        : "Sil"}
+                    </Text>
+                  </View>
+                </Pressable>
               </View>
             </View>
           </View>
@@ -1320,6 +1387,7 @@ function EventManagement({
   access,
   navigation,
 }) {
+   const { toast } = useToast();
   const [events, setEvents] = useState([]);
 
   // =====================================================
@@ -1437,12 +1505,11 @@ function EventManagement({
         "ETKİNLİKLERİ GETİRME HATASI:",
         error
       );
-
-      Alert.alert(
-        "Etkinlikler alınamadı",
-        error.message ||
-          "Etkinlikler yüklenirken bir hata oluştu."
-      );
+Alert.alert(
+  "Etkinlik alınamadı",
+  error.message ||
+    "Etkinlik yayınlanırken hata oluştu"
+);
     } finally {
       setLoading(false);
     }
@@ -1475,22 +1542,15 @@ function EventManagement({
           "KATILIM İSTEKLERİ HATASI:",
           error
         );
-
-        Alert.alert(
-          "Katılım istekleri alınamadı",
-          error.message ||
-            "Katılım istekleri yüklenirken bir hata oluştu."
-        );
+Alert.alert(
+  "Katılım istekleri alınmadı",
+  error.message ||
+    "istek alınmadı"
+);
       } finally {
         setRequestsLoading(false);
       }
     };
-
-  // =====================================================
-  // ONAYLANAN ETKİNLİK KATILIMCILARI
-  // =====================================================
-
-
   // =====================================================
   // SAYFA AÇILINCA
   // =====================================================
@@ -1613,131 +1673,177 @@ useEffect(() => {
   // ETKİNLİK YAYINLA
   // =====================================================
 
-  const publishEvent =
-    async () => {
-      const trimmedTitle =
-        title.trim();
+  const publishEvent = async () => {
+  console.log("🟢 PUBLISH EVENT FONKSİYONU ÇALIŞTI");
+  console.log("PUBLISHING DURUMU:", publishing);
 
-      const trimmedDescription =
-        description.trim();
+  if (publishing) {
+    console.log(
+      "⚠️ PUBLISH EVENT ENGELLENDİ: publishing zaten true"
+    );
+    return;
+  }
 
-      const trimmedStartsAt =
-        startsAt.trim();
+  const trimmedTitle = title.trim();
+  const trimmedDescription = description.trim();
+  const trimmedStartsAt = startsAt.trim();
+  const trimmedEndsAt = endsAt.trim();
+  const trimmedLocation = location.trim();
 
-      const trimmedEndsAt =
-        endsAt.trim();
+  console.log("📋 ETKİNLİK FORM DEĞERLERİ:", {
+    title,
+    description,
+    location,
+    capacity,
+    startsAt,
+    endsAt,
+  });
 
-      const trimmedLocation =
-        location.trim();
+  if (!trimmedTitle) {
+ toast({
+  title: "Etkinlik adı eksik",
+  description: "Lütfen bir etkinlik adı ekleyin.",
+  variant: "destructive",
+});
+    return;
+  }
 
-      if (!trimmedTitle) {
-        Alert.alert(
-          "Etkinlik adı eksik",
-          "Lütfen etkinlik adını girin."
-        );
-        return;
+  if (!trimmedStartsAt) {
+ toast({
+  title: "Başlangıç zamanı eksik",
+  description: "Lütfen bir etkinlik başlangıç zamanı ekleyin.",
+  variant: "destructive",
+});
+    return;
+  }
+
+  const convertedStartsAt =
+    convertTurkishDateToISO(trimmedStartsAt);
+
+  const convertedEndsAt = trimmedEndsAt
+    ? convertTurkishDateToISO(trimmedEndsAt)
+    : null;
+
+  console.log("📅 ETKİNLİK TARİHLERİ:", {
+    trimmedStartsAt,
+    trimmedEndsAt,
+    convertedStartsAt,
+    convertedEndsAt,
+  });
+
+  const startDate = new Date(convertedStartsAt);
+
+  if (Number.isNaN(startDate.getTime())) {
+ toast({
+  title: "Geçersiz başlangıç zamanı",
+  description:
+    "Başlangıç tarihini 2026-08-20T18:00 veya 20.08.2026 18:00 formatında girin.",
+  variant: "destructive",
+});
+    return;
+  }
+
+  if (startDate.getTime() <= Date.now()) {
+ toast({
+  title: "Geçersiz tarih",
+  description:
+    "Etkinlik başlangıcı gelecekte bir tarih ve saat olmalıdır.",
+  variant: "destructive",
+}); return;
+  }
+
+  if (convertedEndsAt) {
+    const endDate = new Date(convertedEndsAt);
+
+    if (Number.isNaN(endDate.getTime())) {
+toast({
+  title: "Geçersiz bitiş zamanı",
+  description:
+    "Bitiş tarihini 2026-08-20T20:00 veya 20.08.2026 20:00 formatında girin.",
+  variant: "destructive",
+});
+      return;
+    }
+
+    if (endDate.getTime() <= startDate.getTime()) {
+  toast({
+  title: "Geçersiz zaman aralığı",
+  description:
+    "Bitiş zamanı başlangıç zamanından sonra olmalıdır.",
+  variant: "destructive",
+});
+      return;
+    }
+  }
+  let numericCapacity = null;
+  if (capacity.trim() !== "") {
+    numericCapacity = Number(capacity.trim());
+    if (
+      !Number.isFinite(numericCapacity) ||
+      numericCapacity < 0
+    ) {
+ toast({
+  title: "Geçersiz kapasite",
+  description:
+    "Kapasite 0 veya daha büyük bir sayı olmalıdır.",
+  variant: "destructive",
+});
+      return;
+    }
+  }
+  const eventData = {
+    title: trimmedTitle,
+    description: trimmedDescription || null,
+    startsAt: convertedStartsAt,
+    endsAt: convertedEndsAt,
+    location: trimmedLocation || null,
+    capacity: numericCapacity,
+    status: "published",
+  };
+  console.log("=================================");
+  console.log("ETKİNLİK GÖNDERİLİYOR:");
+  console.log("CLUB ID:", String(access.club.id));
+  console.log("EVENT DATA:", eventData);
+  console.log("=================================");
+  try {
+    setPublishing(true);
+
+    const response = await apiRequest(
+      `/clubs/${String(access.club.id)}/events`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(eventData),
       }
-
-      if (!trimmedStartsAt) {
-        Alert.alert(
-          "Başlangıç zamanı eksik",
-          "Lütfen etkinliğin başlangıç zamanını girin."
-        );
-        return;
-      }
-
-      if (publishing) return;
-
-      const convertedStartsAt =
-        convertTurkishDateToISO(
-          trimmedStartsAt
-        );
-
-      const convertedEndsAt =
-        trimmedEndsAt
-          ? convertTurkishDateToISO(
-              trimmedEndsAt
-            )
-          : null;
-
-      const numericCapacity =
-        capacity.trim()
-          ? Number(
-              capacity.trim()
-            )
-          : null;
-
-      if (
-        numericCapacity !== null &&
-        Number.isNaN(
-          numericCapacity
-        )
-      ) {
-        Alert.alert(
-          "Geçersiz kapasite",
-          "Kapasite yalnızca sayı olmalıdır."
-        );
-        return;
-      }
-
-      try {
-        setPublishing(true);
-
-        const eventData = {
-          title: trimmedTitle,
-          description:
-            trimmedDescription ||
-            null,
-          startsAt:
-            convertedStartsAt,
-          endsAt:
-            convertedEndsAt,
-          location:
-            trimmedLocation ||
-            null,
-          capacity:
-            numericCapacity,
-          status: "published",
-        };
-
-        console.log(
-          "ETKİNLİK GÖNDERİLİYOR:",
-          eventData
-        );
-
-        await apiRequest(
-          `/clubs/${access.club.id}/events`,
-          {
-            method: "POST",
-            body: JSON.stringify(
-              eventData
-            ),
-          }
-        );
-
-        clearForm();
-
-        await loadEvents();
-
-        Alert.alert(
-          "Etkinlik yayınlandı",
-          "Etkinlik başarıyla yayınlandı."
-        );
-      } catch (error) {
-        console.error(
-          "ETKİNLİK YAYINLAMA HATASI:",
-          error
-        );
-
-        Alert.alert(
-          "Etkinlik yayınlanamadı",
-          error.message ||
-            "Etkinlik yayınlanırken bir hata oluştu."
-        );
-      } finally {
-        setPublishing(false);
-      }
-    };
+    );
+    console.log(
+      "ETKİNLİK YAYINLAMA RESPONSE:",
+      response
+    );
+    clearForm();
+    await loadEvents();
+toast({
+  title: "Etkinlik yayınlandı 🎉",
+  description: "Etkinlik başarıyla yayınlandı.",
+});
+  } catch (error) {
+    console.error(
+      "ETKİNLİK YAYINLAMA HATASI:",
+      error
+    );
+toast({
+  title: "Yayınlama başarısız",
+  description:
+    error.message ||
+    "Etkinlik yayınlanamadı.",
+  variant: "destructive",
+});
+  } finally {
+    setPublishing(false);
+  }
+};
 // =====================================================
 // ETKİNLİK DÜZENLE
 // =====================================================
@@ -1746,17 +1852,13 @@ const startEditing = (event) => {
     "DÜZENLENECEK ETKİNLİK:",
     event
   );
-
   setEditingId(event.id);
-
   setTitle(
     event.title || ""
   );
-
   setDescription(
     event.description || ""
   );
-
   setStartsAt(
     event.starts_at
       ? event.starts_at
@@ -1764,7 +1866,6 @@ const startEditing = (event) => {
           .slice(0, 16)
       : ""
   );
-
   setEndsAt(
     event.ends_at
       ? event.ends_at
@@ -1772,45 +1873,37 @@ const startEditing = (event) => {
           .slice(0, 16)
       : ""
   );
-
   setLocation(
     event.location || ""
   );
-
   setCapacity(
     event.capacity !== null &&
     event.capacity !== undefined
       ? String(event.capacity)
       : ""
   );
-
 };
 // =====================================================
 // ETKİNLİK DÜZENLEMEYİ İPTAL ET
 // =====================================================
-
 const cancelEditing = () => {
   clearForm();
 };
-
-
   // =====================================================
 // ETKİNLİK GÜNCELLE
 // =====================================================
-
 const updateEvent = async () => {
   if (!editingId) {
-    Alert.alert(
-      "Hata",
-      "Güncellenecek etkinlik seçilmedi."
-    );
+ toast({
+  title: "Hata",
+  description: "Güncellenecek bir etkinlik seçilmedi.",
+  variant: "destructive",
+});
     return;
   }
-
   if (updating) {
     return;
   }
-
   const trimmedTitle = title.trim();
   const trimmedDescription =
     description.trim();
@@ -1820,113 +1913,102 @@ const updateEvent = async () => {
     endsAt.trim();
   const trimmedLocation =
     location.trim();
-
   if (!trimmedTitle) {
-    Alert.alert(
-      "Eksik bilgi",
-      "Etkinlik adı boş bırakılamaz."
-    );
+   toast({
+  title: "Eksik bilgi",
+  description:
+    error.message ||
+    "Etkinlik adı boş bırakılamaz",
+  variant: "destructive",
+});
     return;
   }
-
   if (!trimmedStartsAt) {
-    Alert.alert(
-      "Eksik bilgi",
-      "Başlangıç zamanı boş bırakılamaz."
-    );
+    toast({
+  title: "Eksik bilgi",
+  description:
+    error.message ||
+    "Başlangıç zamanı boş bırakılamaz",
+  variant: "destructive",
+});
     return;
   }
-
   let numericCapacity = null;
-
   if (capacity.trim() !== "") {
     numericCapacity = Number(
       capacity.trim()
     );
-
     if (
       !Number.isFinite(numericCapacity) ||
       numericCapacity < 0
     ) {
-      Alert.alert(
-        "Geçersiz kapasite",
-        "Kapasite 0 veya daha büyük bir sayı olmalıdır."
-      );
+      toast({
+  title: "Geçersiz kapasite",
+  description:
+    error.message ||
+    "Kapasite 0 veya daha büyük bir sayı olmalıdır",
+  variant: "destructive",
+});
       return;
     }
   }
-
   const convertedStartsAt =
     convertTurkishDateToISO(
       trimmedStartsAt
     );
-
   const convertedEndsAt =
     trimmedEndsAt
       ? convertTurkishDateToISO(
           trimmedEndsAt
         )
       : null;
-
   if (!convertedStartsAt) {
-    Alert.alert(
-      "Geçersiz tarih",
-      "Başlangıç tarihi geçerli bir formatta değil."
-    );
+    toast({
+  title: "Geçersiz tarih",
+  description:
+    error.message ||
+    "Başlagıç tarihi geçerli bir formatta değil.",
+  variant: "destructive",
+});
     return;
   }
-
   const eventData = {
     title: trimmedTitle,
-
     description:
       trimmedDescription || null,
-
     startsAt:
       convertedStartsAt,
-
     endsAt:
       convertedEndsAt,
-
     location:
       trimmedLocation || null,
-
     capacity:
       numericCapacity,
-
     status: "published",
   };
-
   console.log(
     "================================="
   );
-
   console.log(
     "ETKİNLİK GÜNCELLEME BAŞLADI"
   );
-
   console.log(
     "CLUB ID:",
     String(access.club.id)
   );
-
   console.log(
     "EVENT ID:",
     String(editingId)
   );
-
   console.log(
     "GÖNDERİLEN VERİ:",
     eventData
   );
-
   console.log(
     "================================="
   );
-
   try {
     setUpdating(true);
-
     const response =
       await apiRequest(
         `/clubs/${String(
@@ -1936,30 +2018,25 @@ const updateEvent = async () => {
         )}`,
         {
           method: "PUT",
-
           headers: {
             "Content-Type":
               "application/json",
           },
-
           body:
             JSON.stringify(
               eventData
             ),
         }
       );
-
     console.log(
       "GÜNCELLEME RESPONSE:",
       response
     );
-
     if (!response) {
       throw new Error(
         "Sunucudan boş cevap geldi."
       );
     }
-
     if (response.event) {
       setEvents(
         (currentEvents) =>
@@ -1974,24 +2051,23 @@ const updateEvent = async () => {
     } else {
       await loadEvents();
     }
-
     clearForm();
-
-    Alert.alert(
-      "Başarılı",
-      "Etkinlik başarıyla güncellendi."
-    );
+ toast({
+  title: "Etkinlik güncellendi ✨",
+  description: "Etkinlik başarıyla güncellendi.",
+});
   } catch (error) {
     console.error(
       "ETKİNLİK GÜNCELLEME HATASI:",
       error
     );
-
-    Alert.alert(
-      "Güncelleme başarısız",
-      error?.message ||
-        "Etkinlik güncellenirken bir hata oluştu."
-    );
+   toast({
+  title: "Güncelleme başarısız",
+  description:
+    error.message ||
+    "Etkinlik güncellenirken bir hata oluştu",
+  variant: "destructive",
+});
   } finally {
     setUpdating(false);
   }
@@ -1999,27 +2075,22 @@ const updateEvent = async () => {
   // =====================================================
   // ETKİNLİK SİL
   // =====================================================
-
   const deleteEvent = (event) => {
     setDeleteTarget(event);
   };
-
   const confirmDeleteEvent =
     async () => {
       if (!deleteTarget || deleting) {
         return;
       }
-
       try {
         setDeleting(true);
-
         await apiRequest(
           `/clubs/${access.club.id}/events/${deleteTarget.id}`,
           {
             method: "DELETE",
           }
         );
-
         setEvents((current) =>
           current.filter(
             (item) =>
@@ -2027,40 +2098,36 @@ const updateEvent = async () => {
               deleteTarget.id
           )
         );
-
         if (
           editingId ===
           deleteTarget.id
         ) {
           clearForm();
         }
-
         setDeleteTarget(null);
-
-        Alert.alert(
-          "Etkinlik silindi",
-          "Etkinlik başarıyla silindi."
-        );
+toast({
+  title: "Etkinlik silindi 🗑️",
+  description: "Etkinlik başarıyla silindi.",
+});
       } catch (error) {
         console.error(
           "ETKİNLİK SİLME HATASI:",
           error
         );
-
-        Alert.alert(
-          "Silme başarısız",
-          error.message ||
-            "Etkinlik silinemedi."
-        );
+        toast({
+  title: "Silme BAŞARISIZ",
+  description:
+    error.message ||
+    "Etkinlik silinemedi",
+  variant: "destructive",
+});
       } finally {
         setDeleting(false);
       }
     };
-
   // =====================================================
   // TEKLİ KATILIM İSTEĞİ
   // =====================================================
-
   const processRequest = async (
     request,
     status
@@ -2068,10 +2135,8 @@ const updateEvent = async () => {
     if (requestProcessing) {
       return;
     }
-
     try {
       setRequestProcessing(true);
-
       await apiRequest(
         `/clubs/${access.club.id}/event-requests/${request.id}`,
         {
@@ -2081,7 +2146,6 @@ const updateEvent = async () => {
           }),
         }
       );
-
       setEventRequests(
         (current) =>
           current.filter(
@@ -2090,7 +2154,6 @@ const updateEvent = async () => {
               request.id
           )
       );
-
       setSelectedRequestIds(
         (current) =>
           current.filter(
@@ -2098,10 +2161,7 @@ const updateEvent = async () => {
               id !== request.id
           )
       );
-
-      
-
-      Alert.alert(
+        Alert.alert(
         status === "approved"
           ? "Katılım onaylandı"
           : "Katılım reddedildi",
@@ -2210,12 +2270,13 @@ const updateEvent = async () => {
           "TOPLU İŞLEM HATASI:",
           error
         );
-
-        Alert.alert(
-          "Toplu işlem başarısız",
-          error.message ||
-            "Seçilen katılım istekleri güncellenemedi."
-        );
+        toast({
+  title: "Toplu İşlem başarısız",
+  description:
+    error.message ||
+    "Seçilen katılım istekleri güncellenemedi",
+  variant: "destructive",
+});
       } finally {
         setRequestProcessing(false);
       }
@@ -2354,7 +2415,7 @@ const updateEvent = async () => {
                 onChangeText={
                   setStartsAt
                 }
-                placeholder="2026-08-20T18:00"
+                placeholder="2026-08-20 18:00"
                 placeholderTextColor={
                   colors.inputPlaceholder
                 }
@@ -2367,7 +2428,7 @@ const updateEvent = async () => {
                 style={styles.inputHint}
               >
                 Örnek:
-                2026-08-20T18:00
+                2026-08-20 18:00
               </Text>
 
               <Text
@@ -2381,7 +2442,7 @@ const updateEvent = async () => {
                 onChangeText={
                   setEndsAt
                 }
-                placeholder="2026-08-20T20:00"
+                placeholder="2026-08-20 20:00"
                 placeholderTextColor={
                   colors.inputPlaceholder
                 }
@@ -2436,16 +2497,62 @@ const updateEvent = async () => {
                   styles.formInput
                 }
               />
-<GradientButton
-  title={
-    publishing
-      ? "Yayınlanıyor..."
-      : "Etkinliği Yayınla"
-  }
-  onPress={publishEvent}
+<Pressable
   disabled={publishing}
-  style={styles.publishButton}
-/>
+  onPress={() => {
+    console.log("🔵 ETKİNLİK YAYINLA BUTONUNA BASILDI");
+
+    if (publishing) {
+      console.log("⚠️ ETKİNLİK ZATEN YAYINLANIYOR");
+      return;
+    }
+
+    publishEvent();
+  }}
+  style={[
+    styles.publishButton,
+    {
+      opacity: publishing ? 0.65 : 1,
+      marginTop: 20,
+      borderRadius: 17,
+      overflow: "hidden",
+    },
+  ]}
+>
+  <View
+    style={{
+      height: 58,
+      borderRadius: 17,
+      backgroundColor: colors.blue,
+      alignItems: "center",
+      justifyContent: "center",
+      flexDirection: "row",
+    }}
+  >
+    <Text
+      style={{
+        color: "#FFFFFF",
+        fontSize: 16,
+        fontWeight: "800",
+      }}
+    >
+      {publishing
+        ? "Yayınlanıyor..."
+        : "Etkinliği Yayınla"}
+    </Text>
+
+    <Text
+      style={{
+        color: "#FFFFFF",
+        fontSize: 21,
+        fontWeight: "500",
+        marginLeft: 10,
+      }}
+    >
+      →
+    </Text>
+  </View>
+</Pressable>
             </AuthCard>
 
             {/* =================================================
@@ -3064,12 +3171,6 @@ const updateEvent = async () => {
   activeKey="events"
 />
         {/* =================================================
-            ÖĞRENCİ PROFİLİ
-        ================================================= */}
-
-       
-
-        {/* =================================================
             ETKİNLİK SİLME
         ================================================= */}
 
@@ -3156,9 +3257,7 @@ const updateEvent = async () => {
       </SafeAreaView>
     </AuthBackground>);
 }
-/* =====================================================
-   KULÜP BİLGİLERİ
-===================================================== */
+
 /* =====================================================
    KULÜP BİLGİLERİ
 ===================================================== */
@@ -3220,12 +3319,13 @@ function ClubInformationManagement({
         "KULÜP BİLGİLERİ ALINAMADI:",
         error
       );
-
-      Alert.alert(
-        "Kulüp bilgileri alınamadı",
-        error.message ||
-          "Kulüp bilgileri yüklenirken bir hata oluştu."
-      );
+      toast({
+  title: "Kulüp bilgileri alınamadı",
+  description:
+    error.message ||
+    "Kulüp bilgileri yüklenirken bir hata oluştu",
+  variant: "destructive",
+});
     } finally {
       setLoading(false);
     }
@@ -3281,10 +3381,13 @@ function ClubInformationManagement({
     if (saving) return;
 
     if (!form.name.trim()) {
-      Alert.alert(
-        "Kulüp adı gerekli",
-        "Lütfen kulüp adını girin."
-      );
+     toast({
+  title: "Kulüp adı gereklı",
+  description:
+    error.message ||
+    "Lütfen bir kulüp adı giriniz",
+  variant: "destructive",
+});
       return;
     }
 
@@ -3322,22 +3425,25 @@ function ClubInformationManagement({
       }
 
       setEditing(false);
-
-      Alert.alert(
-        "Bilgiler güncellendi",
-        "Kulüp bilgileri başarıyla güncellendi."
-      );
+      toast({
+  title: "Bilgiler güncellendi",
+  description:
+    error.message ||
+    "Kulüp bilgileri başarıyla güncellendi",
+  variant: "destructive",
+});
     } catch (error) {
       console.error(
         "KULÜP GÜNCELLEME HATASI:",
         error
       );
-
-      Alert.alert(
-        "Güncelleme başarısız",
-        error.message ||
-          "Kulüp bilgileri güncellenemedi."
-      );
+      toast({
+  title: "Güncelleme başarısız",
+  description:
+    error.message ||
+    "Kulüp bilgileri güncellenmedi",
+  variant: "destructive",
+});
     } finally {
       setSaving(false);
     }
@@ -3382,12 +3488,13 @@ function ClubInformationManagement({
         "KULÜP SİLME HATASI:",
         error
       );
-
-      Alert.alert(
-        "Kulüp silinemedi",
-        error.message ||
-          "Kulüp tamamen silinirken bir hata oluştu."
-      );
+      toast({
+  title: "Kulüp silinemedi",
+  description:
+    error.message ||
+    "Kulüp silinirken bir hata oluştu.",
+  variant: "destructive",
+});
     } finally {
       setDeleting(false);
     }
@@ -4045,25 +4152,23 @@ const [memberDeleteTarget, setMemberDeleteTarget] =
         "ÜYELERİ GETİRME HATASI:",
         error
       );
-
-      Alert.alert(
-        "Üyeler alınamadı",
-        error.message ||
-          "Kulüp üyeleri yüklenirken bir hata oluştu."
-      );
+      toast({
+  title: "Üyeler alınamadı",
+  description:
+    error.message ||
+    "Kulüp üyeleri yüklenirken bir hata oluştu",
+  variant: "destructive",
+});
     } finally {
       setLoading(false);
     }
   };
-
   useEffect(() => {
     loadMembers();
   }, [access.club.id]);
-
   // =====================================================
   // ÜYE AKTİFLİĞİ
   // =====================================================
-
   const calculateMemberStatus = (
     member
   ) => {
@@ -4074,7 +4179,6 @@ const [memberDeleteTarget, setMemberDeleteTarget] =
           member.approved_event_count ??
           0
       );
-
     if (eventCount > 0) {
       return {
         label: "Aktif",
@@ -4087,31 +4191,21 @@ const [memberDeleteTarget, setMemberDeleteTarget] =
       color: "#FCA5A5",
     };
   };
-
-  // =====================================================
-  // ÜYE SİLME
-  // =====================================================
-
  // =====================================================
 // ÜYE SİLME - ONAY PENCERESİNİ AÇ
 // =====================================================
-
 const removeMember = (member) => {
   if (!member || deletingMemberId) {
     return;
   }
-
   const membershipId = member.membership_id;
-
   if (!membershipId) {
     console.error(
       "ÜYELİK KİMLİĞİ BULUNAMADI:",
       member
     );
-
     return;
   }
-
   // Web uyumlu özel onay penceresi
   setMemberDeleteTarget(member);
 };
@@ -4192,12 +4286,13 @@ const confirmRemoveMember = async () => {
       "ÜYE SİLME HATASI:",
       error
     );
-
-    Alert.alert(
-      "Silme başarısız",
-      error.message ||
-        "Üye kulüpten çıkarılamadı."
-    );
+    toast({
+  title: "Silme başarısız",
+  description:
+    error.message ||
+    "Üye kulüpten çıkarılamadı",
+  variant: "destructive",
+});
   } finally {
     setDeletingMemberId(null);
   }
@@ -4476,15 +4571,7 @@ member.membership_id
               })
             )}
 
-            <GradientButton
-              title="Panele Dön"
-              onPress={() =>
-                navigation.goBack()
-              }
-              style={
-                styles.backButton
-              }
-            />
+            
           </View>
         </ScrollView>
 

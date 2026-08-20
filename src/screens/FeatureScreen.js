@@ -1,5 +1,5 @@
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { ActivityIndicator, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
 import AuthBackground from "../components/auth/AuthBackground";
 import AuthCard from "../components/auth/AuthCard";
@@ -7,6 +7,9 @@ import GradientButton from "../components/auth/GradientButton";
 import { colors } from "../constants/design";
 import { apiRequest } from "../services/api";
 
+import {
+  useFocusEffect,
+} from "@react-navigation/native";
 export default function FeatureScreen({ navigation, route }) {
   const { title, icon, description } = route?.params || {};
   const [content, setContent] = useState([]);
@@ -14,40 +17,103 @@ export default function FeatureScreen({ navigation, route }) {
   const [error, setError] = useState("");
   const screenKey = route?.name || "Home";
 
-  useEffect(() => {
+  const loadData = useCallback(
+  async (isActive = () => true) => {
+    try {
+      setLoading(true);
+      setError("");
+
+      if (screenKey === "Clubs") {
+        const data =
+          await apiRequest("/clubs");
+
+        if (isActive()) {
+          setContent(
+            data.clubs || []
+          );
+        }
+      }
+
+      else if (
+        screenKey === "Announcements"
+      ) {
+        const data =
+          await apiRequest(
+            "/clubs/announcements/active"
+          );
+
+        if (isActive()) {
+          setContent(
+            data.announcements || []
+          );
+        }
+      }
+
+      else if (
+        screenKey === "Events"
+      ) {
+        const data =
+          await apiRequest(
+            "/clubs/upcoming"
+          );
+
+        if (isActive()) {
+          setContent(
+            data.events || []
+          );
+        }
+      }
+
+      else if (
+        screenKey === "Profile"
+      ) {
+        const data =
+          await apiRequest(
+            "/auth/me"
+          );
+
+        if (isActive()) {
+          setContent(
+            [
+              data.access?.profile ||
+                data.user,
+            ].filter(Boolean)
+          );
+        }
+      }
+    }
+
+    catch (cause) {
+      if (isActive()) {
+        setError(
+          cause.message ||
+            "Veriler yüklenemedi."
+        );
+      }
+    }
+
+    finally {
+      if (isActive()) {
+        setLoading(false);
+      }
+    }
+  },
+  [screenKey]
+);
+
+useFocusEffect(
+  useCallback(() => {
     let active = true;
 
-    const loadData = async () => {
-      try {
-        setLoading(true);
-        setError("");
-
-        if (screenKey === "Clubs") {
-          const data = await apiRequest("/clubs");
-          if (active) setContent(data.clubs || []);
-        } else if (screenKey === "Announcements") {
-          const data = await apiRequest("/clubs/announcements/active");
-          if (active) setContent(data.announcements || []);
-        } else if (screenKey === "Events") {
-          const data = await apiRequest("/clubs/upcoming");
-          if (active) setContent(data.events || []);
-        } else if (screenKey === "Profile") {
-          const data = await apiRequest("/auth/me");
-          if (active) setContent([data.access?.profile || data.user].filter(Boolean));
-        }
-      } catch (cause) {
-        if (active) setError(cause.message || "Veriler yüklenemedi.");
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-
-    loadData();
+    loadData(
+      () => active
+    );
 
     return () => {
       active = false;
     };
-  }, [screenKey]);
+  }, [loadData])
+);
 {/*etkinlikler bölümü*/}
   return (
     <AuthBackground>

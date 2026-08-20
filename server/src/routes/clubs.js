@@ -880,7 +880,59 @@ router.post(
             "Geçersiz etkinlik durumu.",
         });
       }
+const startDate =
+  new Date(
+    finalStartsAt
+  );
 
+if (
+  Number.isNaN(
+    startDate.getTime()
+  )
+) {
+  return res.status(400).json({
+    message:
+      "Başlangıç zamanı geçerli bir tarih değil.",
+  });
+}
+
+if (
+  startDate.getTime() <=
+  Date.now()
+) {
+  return res.status(400).json({
+    message:
+      "Etkinlik başlangıcı gelecekte bir tarih ve saat olmalıdır.",
+  });
+}
+
+if (finalEndsAt) {
+  const endDate =
+    new Date(
+      finalEndsAt
+    );
+
+  if (
+    Number.isNaN(
+      endDate.getTime()
+    )
+  ) {
+    return res.status(400).json({
+      message:
+        "Bitiş zamanı geçerli bir tarih değil.",
+    });
+  }
+
+  if (
+    endDate.getTime() <=
+    startDate.getTime()
+  ) {
+    return res.status(400).json({
+      message:
+        "Bitiş zamanı başlangıç zamanından sonra olmalıdır.",
+    });
+  }
+}
       console.log(
         "ETKİNLİK OLUŞTURULUYOR:",
         {
@@ -1207,6 +1259,279 @@ router.get(
         message:
           error?.message ||
           "Üye profili getirilemedi.",
+      });
+    }
+  }
+);
+// ============================================================
+// ÜYE SİL
+// ============================================================
+
+console.log("🔥🔥🔥 ÜYE SİLME ROUTE YÜKLENDİ");
+
+router.delete(
+  "/:clubId/members/:membershipId",
+  requireAuth,
+  requireClubPresident,
+  async (req, res, next) => {
+    console.log("🔥 ÜYE DELETE ROUTE ÇALIŞTI");
+    console.log(
+      "CLUB ID:",
+      req.params.clubId
+    );
+    console.log(
+      "MEMBERSHIP ID:",
+      req.params.membershipId
+    );
+
+    try {
+      const clubId =
+        String(req.params.clubId);
+
+      const membershipId =
+        String(
+          req.params.membershipId
+        );
+
+      if (
+        String(req.auth.clubId) !==
+        clubId
+      ) {
+        return res.status(403).json({
+          message:
+            "Bu kulübe erişim yetkiniz bulunmamaktadır.",
+        });
+      }
+
+      const existingMembership =
+        await pool.query(
+          `
+          SELECT
+            id,
+            club_id,
+            user_id,
+            membership_role,
+            status
+          FROM club_memberships
+          WHERE id = $1
+            AND club_id = $2
+            AND membership_role = 'member'
+            AND status = 'approved'
+          LIMIT 1
+          `,
+          [
+            membershipId,
+            clubId,
+          ]
+        );
+
+      if (
+        !existingMembership
+          .rows[0]
+      ) {
+        return res.status(404).json({
+          message:
+            "Silinecek kulüp üyesi bulunamadı.",
+        });
+      }
+
+      await pool.query(
+        `
+        DELETE FROM event_attendances
+        WHERE user_id = $1
+          AND event_id IN (
+            SELECT id
+            FROM club_events
+            WHERE club_id = $2
+          )
+        `,
+        [
+          existingMembership
+            .rows[0]
+            .user_id,
+          clubId,
+        ]
+      );
+
+      const { rows } =
+        await pool.query(
+          `
+          DELETE FROM club_memberships
+          WHERE id = $1
+            AND club_id = $2
+            AND membership_role = 'member'
+          RETURNING
+            id,
+            club_id,
+            user_id
+          `,
+          [
+            membershipId,
+            clubId,
+          ]
+        );
+
+      if (!rows[0]) {
+        return res.status(404).json({
+          message:
+            "Üye silinemedi.",
+        });
+      }
+
+      console.log(
+        "✅ ÜYE BAŞARIYLA SİLİNDİ:",
+        rows[0].id
+      );
+
+      return res.status(200).json({
+        success: true,
+        message:
+          "Üye kulüpten başarıyla silindi.",
+        id: rows[0].id,
+      });
+    } catch (error) {
+      console.error(
+        "❌ ÜYE SİLME HATASI:",
+        error
+      );
+
+      return res.status(500).json({
+        message:
+          error?.message ||
+          "Üye silinemedi.",
+      });
+    }
+  }
+);
+// ============================================================
+// ÜYE SİL
+// ============================================================
+
+router.delete(
+  "/:clubId/members/:membershipId",
+  requireAuth,
+  requireClubPresident,
+  async (req, res, next) => {
+    console.log("🔥 ÜYE DELETE ROUTE ÇALIŞTI");
+    console.log("CLUB ID:", req.params.clubId);
+    console.log(
+      "MEMBERSHIP ID:",
+      req.params.membershipId
+    );
+
+    try {
+      const clubId = String(req.params.clubId);
+      const membershipId = String(
+        req.params.membershipId
+      );
+
+      // Başkan sadece kendi kulübündeki
+      // üyeyi silebilir.
+      if (
+        String(req.auth.clubId) !== clubId
+      ) {
+        return res.status(403).json({
+          message:
+            "Bu kulübe erişim yetkiniz bulunmamaktadır.",
+        });
+      }
+
+      // Silinecek üyeliğin gerçekten bu kulübe
+      // ait ve onaylanmış bir üye olduğunu kontrol et.
+      const existingMembership =
+        await pool.query(
+          `
+          SELECT
+            id,
+            club_id,
+            user_id,
+            membership_role,
+            status
+          FROM club_memberships
+          WHERE id = $1
+            AND club_id = $2
+            AND membership_role = 'member'
+            AND status = 'approved'
+          LIMIT 1
+          `,
+          [
+            membershipId,
+            clubId,
+          ]
+        );
+
+      if (!existingMembership.rows[0]) {
+        return res.status(404).json({
+          message:
+            "Silinecek kulüp üyesi bulunamadı.",
+        });
+      }
+
+      // Üyenin etkinlik katılım kayıtlarını
+      // önce siliyoruz.
+      await pool.query(
+        `
+        DELETE FROM event_attendances
+        WHERE user_id = $1
+          AND event_id IN (
+            SELECT id
+            FROM club_events
+            WHERE club_id = $2
+          )
+        `,
+        [
+          existingMembership.rows[0].user_id,
+          clubId,
+        ]
+      );
+
+      // Daha sonra kulüp üyeliğini siliyoruz.
+      const { rows } =
+        await pool.query(
+          `
+          DELETE FROM club_memberships
+          WHERE id = $1
+            AND club_id = $2
+            AND membership_role = 'member'
+          RETURNING
+            id,
+            club_id,
+            user_id
+          `,
+          [
+            membershipId,
+            clubId,
+          ]
+        );
+
+      if (!rows[0]) {
+        return res.status(404).json({
+          message:
+            "Üye silinemedi.",
+        });
+      }
+
+      console.log(
+        "✅ ÜYE BAŞARIYLA SİLİNDİ:",
+        rows[0].id
+      );
+
+      return res.status(200).json({
+        success: true,
+        message:
+          "Üye kulüpten başarıyla silindi.",
+        id: rows[0].id,
+      });
+    } catch (error) {
+      console.error(
+        "❌ ÜYE SİLME HATASI:",
+        error
+      );
+
+      return res.status(500).json({
+        message:
+          error?.message ||
+          "Üye silinemedi.",
       });
     }
   }
@@ -2311,4 +2636,195 @@ router.put(
     }
   }
 );
+// ============================================================
+// DUYURU SİL
+// ============================================================
+
+router.delete(
+  "/:clubId/announcements/:id",
+  requireAuth,
+  requireClubPresident,
+  async (req, res, next) => {
+    console.log("🔥🔥🔥 DUYURU DELETE ROUTE ÇALIŞTI");
+    console.log("CLUB ID:", req.params.clubId);
+    console.log("ANNOUNCEMENT ID:", req.params.id);
+
+  
+    try {
+      const clubId = String(req.params.clubId);
+      const announcementId = String(req.params.id);
+
+      // Başkan sadece kendi kulübünün duyurusunu silebilir.
+      if (String(req.auth.clubId) !== clubId) {
+        return res.status(403).json({
+          message:
+            "Bu kulübe erişim yetkiniz bulunmamaktadır.",
+        });
+      }
+
+      const { rows } = await pool.query(
+        `
+        DELETE FROM club_announcements
+        WHERE id = $1
+          AND club_id = $2
+        RETURNING id
+        `,
+        [
+          announcementId,
+          clubId,
+        ]
+      );
+
+      if (!rows[0]) {
+        return res.status(404).json({
+          message:
+            "Silinecek duyuru bulunamadı.",
+        });
+      }
+
+      console.log(
+        "✅ DUYURU SİLİNDİ:",
+        rows[0].id
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: "Duyuru başarıyla silindi.",
+        id: rows[0].id,
+      });
+    } catch (error) {
+      console.error(
+        "❌ DUYURU SİLME HATASI:",
+        error
+      );
+
+      return res.status(500).json({
+        message:
+          error?.message ||
+          "Duyuru silinemedi.",
+      });
+    }
+  }
+);
+
+
+// ============================================================
+// ETKİNLİK SİL
+// ============================================================
+router.delete(
+  "/:clubId/events/:id",
+  requireAuth,
+  requireClubPresident,
+  async (req, res, next) => {
+    console.log("🔥🔥🔥 ETKİNLİK DELETE ROUTE ÇALIŞTI");
+    console.log("CLUB ID:", req.params.clubId);
+    console.log("EVENT ID:", req.params.id);
+
+    const client = await pool.connect();
+
+    try {
+      const clubId = String(req.params.clubId);
+      const eventId = String(req.params.id);
+
+      // Başkan sadece kendi kulübünün etkinliğini silebilir.
+      if (String(req.auth.clubId) !== clubId) {
+        return res.status(403).json({
+          message:
+            "Bu kulübe erişim yetkiniz bulunmamaktadır.",
+        });
+      }
+
+      await client.query("BEGIN");
+
+      // Önce etkinliğin gerçekten bu kulübe ait
+      // olduğunu kontrol et.
+      const existingEvent = await client.query(
+        `
+        SELECT id
+        FROM club_events
+        WHERE id = $1
+          AND club_id = $2
+        LIMIT 1
+        `,
+        [
+          eventId,
+          clubId,
+        ]
+      );
+
+      if (!existingEvent.rows[0]) {
+        await client.query("ROLLBACK");
+
+        return res.status(404).json({
+          message:
+            "Silinecek etkinlik bulunamadı.",
+        });
+      }
+
+      // Etkinliğe bağlı katılım kayıtlarını
+      // önce siliyoruz.
+      await client.query(
+        `
+        DELETE FROM event_attendances
+        WHERE event_id = $1
+        `,
+        [eventId]
+      );
+
+      // Daha sonra etkinliği siliyoruz.
+      const { rows } = await client.query(
+        `
+        DELETE FROM club_events
+        WHERE id = $1
+          AND club_id = $2
+        RETURNING id
+        `,
+        [
+          eventId,
+          clubId,
+        ]
+      );
+
+      if (!rows[0]) {
+        await client.query("ROLLBACK");
+
+        return res.status(404).json({
+          message:
+            "Etkinlik silinemedi.",
+        });
+      }
+
+      await client.query("COMMIT");
+
+      console.log(
+        "✅ ETKİNLİK SİLİNDİ:",
+        rows[0].id
+      );
+
+      return res.status(200).json({
+        success: true,
+        message:
+          "Etkinlik başarıyla silindi.",
+        id: rows[0].id,
+      });
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+
+      console.error(
+        "❌ ETKİNLİK SİLME HATASI:",
+        error
+      );
+
+      return res.status(500).json({
+        message:
+          error?.message ||
+          "Etkinlik silinemedi.",
+      });
+    } finally {
+      client.release();
+    }
+  }
+);
+
+
 module.exports = router;
